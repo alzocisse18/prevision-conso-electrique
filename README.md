@@ -1,0 +1,31 @@
+# Prévision de la consommation électrique française
+
+Pipeline de données de bout en bout : ingestion des données publiques de RTE,
+transformation, analyse, et modèle de prévision de la consommation du lendemain,
+comparé à la prévision officielle de RTE.
+
+> 🚧 Projet en cours de construction. Avancement détaillé : [docs/carnet.md](docs/carnet.md).
+
+## Sources de données (publiques, sans clé d'API)
+- [RTE éCO2mix](https://odre.opendatasoft.com/explore/dataset/eco2mix-national-cons-def/) : consommation, production par filière et prévisions, au pas de 15/30 minutes depuis 2012.
+- *(à venir)* Open-Meteo : historique météo.
+- *(à venir)* calendrier.api.gouv.fr : jours fériés.
+
+## Lancer le projet
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install -e .                          # installe le projet en mode éditable
+
+python -m conso_elec.ingestion.eco2mix   # télécharge et charge les données brutes
+pytest                                   # lance les tests
+```
+
+## Avancement
+- [x] Étape 1 — Ingestion des données brutes dans DuckDB
+- [ ] Étape 2 — Transformation (nettoyage, changements d'heure) avec dbt
+- [ ] Étape 3 — Analyses
+- [ ] Étape 4 — Modèle de prévision
+- [ ] Étape 5 — Dashboard et mise à jour automatique

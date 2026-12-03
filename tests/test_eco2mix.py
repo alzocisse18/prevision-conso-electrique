@@ -1,0 +1,53 @@
+"""Tests de l'ingestion éCO2mix.
+
+Ces tests n'appellent PAS l'API : ils fabriquent de petits fichiers Parquet
+locaux. Un test qui dépend d'internet est lent et peut échouer pour une
+raison qui n'a rien à voir avec notre code.
+"""
+
+import duckdb
+import pytest
+
+from conso_elec.ingestion.eco2mix import charger, verifier_parquet
+
+
+def creer_parquet(chemin, requete_select):
+    """Écrit le résultat d'un SELECT dans un fichier Parquet."""
+    duckdb.execute(f"COPY ({requete_select}) TO '{chemin}' (FORMAT parquet)")
+    return chemin
+
+
+@pytest.fixture
+def parquet_valide(tmp_path):
+    return creer_parquet(
+        tmp_path / "ok.parquet",
+        "SELECT TIMESTAMPTZ '2024-01-01 00:00:00+00' AS date_heure, "
+        "60000 AS consommation, 61000 AS prevision_j1",
+    )
+
+
+def test_fichier_valide(parquet_valide):
+    assert verifier_parquet(parquet_valide) == 1
+
+
+def test_fichier_tronque_est_refuse(parquet_valide, tmp_path):
+    # On simule un téléchargement interrompu : on garde la moitié des octets.
+    contenu = parquet_valide.read_bytes()
+    tronque = tmp_path / "tronque.parquet"
+    tronque.write_bytes(contenu[: len(contenu) // 2])
+
+    with pytest.raises(ValueError, match="illisible"):
+        verifier_parquet(tronque)
+
+
+def test_colonne_manquante_est_refusee(tmp_path):
+    chemin = creer_parquet(tmp_path / "incomplet.parquet", "SELECT 1 AS consommation")
+    with pytest.raises(ValueError, match="manquantes"):
+        verifier_parquet(chemin)
+
+
+def test_chargement_remplace_sans_doublon(parquet_valide):
+    con = duckdb.connect()  # base en mémoire, jetée à la fin du test
+    charger(con, parquet_valide, "essai")
+    # Relancer l'ingestion ne doit pas dupliquer les lignes.
+    assert charger(con, parquet_valide, "essai") == 1

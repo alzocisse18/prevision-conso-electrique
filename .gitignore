@@ -1,0 +1,15 @@
+# Environnement Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Données : elles se régénèrent avec le pipeline, on ne les versionne pas
+data/
+*.duckdb
+*.duckdb.wal
+
+# macOS / éditeurs
+.DS_Store
+.vscode/
