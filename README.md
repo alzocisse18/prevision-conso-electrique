@@ -4,7 +4,7 @@ Pipeline de données de bout en bout : ingestion des données publiques de RTE,
 transformation, analyse, et modèle de prévision de la consommation du lendemain,
 comparé à la prévision officielle de RTE.
 
-> 🚧 Projet en cours de construction. Avancement détaillé : [docs/carnet.md](docs/carnet.md).
+> 🚧 Projet en cours de construction. Choix techniques et qualité des données : [docs/choix_techniques.md](docs/choix_techniques.md).
 
 ## Sources de données (publiques, sans clé d'API)
 - [RTE éCO2mix](https://odre.opendatasoft.com/explore/dataset/eco2mix-national-cons-def/) : consommation, production par filière et prévisions, au pas de 15/30 minutes depuis 2012.
