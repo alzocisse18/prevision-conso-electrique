@@ -8,8 +8,10 @@ with toutes_sources as (
 )
 
 select
-    * exclude (priorite),
-    -- Lignes futures : la consommation n'est pas encore mesurée, seule la prévision RTE existe.
-    conso_mw is null and prevision_j1_mw is not null as est_prevision_seule
+    * exclude (priorite, charge_le_utc),
+    -- Ligne future = postérieure au téléchargement. On se fonde sur le TEMPS et non sur
+    -- l'absence de consommation : sinon une donnée manquante dans le passé passerait
+    -- pour une prévision, et aucun test ne pourrait la détecter.
+    date_heure_utc > charge_le_utc as est_futur
 from toutes_sources
 qualify row_number() over (partition by date_heure_utc order by priorite) = 1

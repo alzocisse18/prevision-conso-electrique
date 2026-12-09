@@ -21,5 +21,7 @@ models:
         description: Consommation réalisée, en MW. Vide pour les lignes futures.
       - name: prevision_j1_mw
         description: Prévision RTE faite la veille, en MW. Référence à battre.
-      - name: est_prevision_seule
-        description: Vrai si la consommation n'est pas encore mesurée (ligne future).
+      - name: est_futur
+        description: >
+          Vrai si la demi-heure est postérieure au téléchargement des données :
+          la consommation n'est pas encore mesurée, seule la prévision RTE existe.

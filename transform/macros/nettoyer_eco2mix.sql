@@ -46,7 +46,10 @@ select
     try_cast(bioenergies  as integer)    as prod_bioenergies_mw,
     try_cast(pompage      as integer)    as pompage_mw,
     try_cast(ech_physiques as integer)   as echanges_mw,
-    try_cast(taux_co2     as integer)    as taux_co2_g_kwh
+    try_cast(taux_co2     as integer)    as taux_co2_g_kwh,
+
+    -- Moment où la donnée a été téléchargée : sert à distinguer passé et futur.
+    timezone('UTC', _charge_le)          as charge_le_utc
 
 from dedoublonne
 
