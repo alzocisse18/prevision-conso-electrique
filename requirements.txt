@@ -3,3 +3,11 @@ requests==2.34.2
 pytest==9.2.0
 dbt-core==1.12.8
 dbt-duckdb==1.11.1
+
+# Analyse (notebook)
+numpy==2.2.6
+pandas==2.3.3
+matplotlib==3.10.9
+ipykernel==7.3.0
+nbconvert==7.17.2
+nbformat==5.11.1
