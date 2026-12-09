@@ -1,8 +1,8 @@
 """Ingestion des données éCO2mix de RTE dans la couche brute (raw) de DuckDB.
 
 Principe : on copie la source TELLE QUELLE, sans rien corriger.
-Les nettoyages (changements d'heure, valeurs "ND", lignes vides) se feront
-dans la couche de transformation. Ainsi, on peut toujours revenir à l'original.
+Les nettoyages (changements d'heure, valeurs "ND", lignes vides) se font
+dans la couche de transformation (dbt). Ainsi, on peut toujours revenir à l'original.
 
 Lancement :  python -m conso_elec.ingestion.eco2mix
 """
@@ -11,7 +11,14 @@ import logging
 from pathlib import Path
 
 import duckdb
-import requests
+
+from conso_elec.ingestion.commun import (
+    CHEMIN_BASE,
+    DOSSIER_RAW,
+    charger,
+    configurer_journal,
+    telecharger,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,34 +38,6 @@ DATASETS = {
 
 # Colonnes sans lesquelles le fichier est inutilisable.
 COLONNES_OBLIGATOIRES = {"date_heure", "consommation", "prevision_j1"}
-
-DOSSIER_RAW = Path("data/raw")
-CHEMIN_BASE = Path("data/conso_elec.duckdb")
-
-
-def telecharger(dataset: str, destination: Path) -> Path:
-    """Télécharge l'export Parquet d'un jeu de données ODRÉ.
-
-    On écrit d'abord dans un fichier temporaire, puis on le renomme seulement
-    si le téléchargement est allé au bout : un fichier à moitié téléchargé
-    ne peut donc jamais remplacer un bon fichier.
-    """
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporaire = destination.with_suffix(".part")
-    url = URL_EXPORT.format(dataset=dataset)
-
-    logger.info("Téléchargement de %s", url)
-    # timeout = (connexion, lecture) en secondes. Le serveur peut mettre
-    # plusieurs minutes à générer l'export complet, d'où la lecture longue.
-    with requests.get(url, stream=True, timeout=(10, 600)) as reponse:
-        reponse.raise_for_status()  # lève une erreur si code HTTP 4xx / 5xx
-        with open(temporaire, "wb") as fichier:
-            for morceau in reponse.iter_content(chunk_size=1 << 20):
-                fichier.write(morceau)
-
-    temporaire.replace(destination)
-    logger.info("Reçu %.1f Mo", destination.stat().st_size / 1e6)
-    return destination
 
 
 def verifier_parquet(chemin: Path) -> int:
@@ -93,37 +72,18 @@ def verifier_parquet(chemin: Path) -> int:
     return nb_lignes
 
 
-def charger(con: duckdb.DuckDBPyConnection, chemin: Path, table: str) -> int:
-    """Charge un fichier Parquet dans la table raw.<table>, en remplaçant son contenu.
-
-    Rechargement complet (« full refresh ») : l'historique entier pèse ~20 Mo,
-    le recharger à chaque fois est simple et évite toute une classe de bugs
-    (doublons, lignes oubliées). On ajoute deux colonnes de traçabilité.
-    """
-    con.execute("CREATE SCHEMA IF NOT EXISTS raw")
-    con.execute(
-        f"""
-        CREATE OR REPLACE TABLE raw.{table} AS
-        SELECT *,
-               current_timestamp AS _charge_le,
-               ? AS _fichier_source
-        FROM read_parquet(?)
-        """,
-        [chemin.name, str(chemin)],
-    )
-    return con.execute(f"SELECT count(*) FROM raw.{table}").fetchone()[0]
-
-
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configurer_journal()
     CHEMIN_BASE.parent.mkdir(parents=True, exist_ok=True)
 
     with duckdb.connect(str(CHEMIN_BASE)) as con:
         for table, dataset in DATASETS.items():
-            chemin = telecharger(dataset, DOSSIER_RAW / f"{table}.parquet")
+            chemin = telecharger(
+                URL_EXPORT.format(dataset=dataset), DOSSIER_RAW / f"{table}.parquet"
+            )
             nb = verifier_parquet(chemin)
             logger.info("%s : fichier valide, %d lignes", table, nb)
-            nb = charger(con, chemin, table)
+            nb = charger(con, table, "read_parquet(?)", [str(chemin)])
             logger.info("raw.%s : %d lignes chargées", table, nb)
 
 

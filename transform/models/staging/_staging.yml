@@ -12,3 +12,24 @@ models:
     columns:
       - name: date_heure_utc
         data_tests: [unique, not_null]
+
+  - name: stg_meteo__points
+    description: Points de mesure météo, un par région de France continentale.
+    columns:
+      - name: code_region
+        data_tests: [unique, not_null]
+      - name: population_region
+        data_tests: [not_null]
+
+  - name: stg_meteo__horaire
+    description: Température horaire par région, en UTC.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "code_region || '-' || date_heure_utc"
+
+  - name: stg_jours_feries
+    description: Jours fériés de métropole, un par ligne.
+    columns:
+      - name: date_ferie
+        data_tests: [unique, not_null]

@@ -15,7 +15,7 @@ API ODRÉ (Parquet) ──► data/raw/*.parquet ──► DuckDB : raw.* ──
 |---|---|---|
 | `raw` | Copie fidèle de la source, jamais modifiée | Tables (chargées par Python) |
 | `staging` | Une vue nettoyée par source : pas de 30 min, doublons supprimés, types corrigés, colonnes renommées avec leur unité | Vues |
-| `marts` | `fct_conso_demi_heure` : série unique 2012 → J+1, une ligne par demi-heure | Table |
+| `marts` | `fct_conso_demi_heure` : série unique 2012 → J+1, une ligne par demi-heure<br>`fct_temperature_france` : température France horaire<br>`fct_conso_enrichie` : consommation + température + calendrier, table d'analyse | Tables |
 
 ## Décisions
 
@@ -30,8 +30,23 @@ API ODRÉ (Parquet) ──► data/raw/*.parquet ──► DuckDB : raw.* ──
 | **dbt** pour les transformations | SQL versionné et testé, dépendances entre modèles résolues automatiquement, documentation et lignage générés. | Transformations en pandas : moins lisibles, non testées, à réexécuter à la main dans le bon ordre. |
 | **Nettoyage commun dans une macro** | Les deux sources ont le même format : la logique est écrite une fois (`macros/nettoyer_eco2mix.sql`). | Copier le même SQL dans deux modèles. |
 | **Fusion par priorité** | Pour un même instant, la donnée vérifiée par RTE l'emporte sur le temps réel. | Moyenne ou dernière valeur reçue. |
-| **Tests de qualité dbt** | Unicité et non-nullité de la clé, valeurs autorisées, consommation plausible, absence de trou anormal : 11 tests exécutés à chaque `dbt build`. | Contrôles manuels ponctuels. |
+| **Tests de qualité dbt** | Unicité et non-nullité de la clé, valeurs autorisées, consommation plausible, absence de trou anormal, température plausible et présente : 25 tests exécutés à chaque `dbt build`. | Contrôles manuels ponctuels. |
+| **« Futur » défini par le temps** (`est_futur` = instant postérieur au téléchargement) | Une première version déduisait le futur de l'absence de consommation : un trou dans le passé passait alors pour une prévision, et le test de complétude ne pouvait pas échouer (test circulaire). | Déduire le statut de la donnée elle-même. |
+| **Seuils d'alerte sur les tests** (`warn_if` / `error_if`) | Quelques valeurs manquantes à la source ne doivent pas bloquer le pipeline, mais une panne réelle (> 10 trous) doit le bloquer. | Tout bloquer (pipeline fragile) ou tout ignorer (pannes invisibles). |
 | **Tests sans accès réseau** | Rapides et déterministes : ils testent le code, pas la disponibilité de l'API. | Tests contre l'API réelle. |
+
+## Température France
+
+RTE ne publie pas de température nationale : elle est reconstruite.
+
+- **12 points**, un par région de France continentale (périmètre d'éCO2mix : ni Corse, ni outre-mer).
+- Point de mesure = **commune la plus peuplée** de la région (geo.api.gouv.fr), température horaire Open-Meteo.
+- **Moyenne pondérée par la population régionale**, calculée à partir des données officielles (aucun poids saisi à la main) : Île-de-France 18,9 %, Auvergne-Rhône-Alpes 12,5 %, … Centre-Val de Loire 3,9 %.
+- Une heure n'est retenue que si les 12 régions sont présentes, pour ne pas biaiser la moyenne.
+
+Limites connues : un seul point par région (le climat varie au sein d'une région) ; la commune la plus peuplée n'est pas toujours le centre de l'agglomération principale (Normandie : Le Havre plutôt que Rouen) ; pondération par la population et non par la consommation réelle, faute de donnée régionale de consommation dans ce projet.
+
+Vérification : corrélation température / consommation de **−0,63** ; en moyenne 2023-2025, janvier à 5 °C → 65 GW, août à 21 °C → 42 GW.
 
 ## Qualité des données — constats sur la source éCO2mix
 
@@ -41,7 +56,8 @@ API ODRÉ (Parquet) ──► data/raw/*.parquet ──► DuckDB : raw.* ──
 | 2 | 60 lignes en double fin mars (30 instants), avec des valeurs **différentes** pour 11 d'entre eux | Passage à l'heure d'été : des lignes « 02:xx » (heure locale inexistante) tombent sur le même instant UTC que « 03:xx » | ✅ On garde la ligne dont l'heure affichée correspond à l'heure réelle à Paris |
 | 3 | Trou d'1 h 30 chaque fin octobre (15 occurrences) | Passage à l'heure d'hiver : l'heure 02:00–03:00 survient deux fois mais n'est enregistrée qu'une fois | ✅ Laissé vide (pas de valeur inventée) ; toléré et surveillé par un test |
 | 4 | Valeur `"ND"` dans des colonnes numériques | « Non disponible » ; la colonne est typée texte | ✅ `try_cast` : converti en `NULL` |
-| 5 | Lignes futures dans le flux temps réel | Contiennent la prévision RTE du lendemain, sans consommation | ✅ Conservées, marquées `est_prevision_seule` |
+| 5 | Lignes futures dans le flux temps réel | Contiennent la prévision RTE du lendemain, sans consommation | ✅ Conservées, marquées `est_futur` (instant postérieur au téléchargement) |
+| 6 | Consommation absente le 01/01/2026 00:00 (heure de Paris), première demi-heure des données consolidées | Valeur jamais publiée par RTE | ⚠️ Laissée vide ; détectée par le test `assert_conso_presente` (avertissement à partir d'1 trou, blocage au-delà de 10) |
 
 Les deux sources se raccordent sans trou ni chevauchement : l'historique s'arrête au
 31/08/2026 21:45 UTC, le temps réel commence au 31/08/2026 22:00 UTC.

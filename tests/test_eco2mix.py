@@ -8,7 +8,8 @@ raison qui n'a rien à voir avec notre code.
 import duckdb
 import pytest
 
-from conso_elec.ingestion.eco2mix import charger, verifier_parquet
+from conso_elec.ingestion.commun import charger
+from conso_elec.ingestion.eco2mix import verifier_parquet
 
 
 def creer_parquet(chemin, requete_select):
@@ -48,6 +49,6 @@ def test_colonne_manquante_est_refusee(tmp_path):
 
 def test_chargement_remplace_sans_doublon(parquet_valide):
     con = duckdb.connect()  # base en mémoire, jetée à la fin du test
-    charger(con, parquet_valide, "essai")
+    charger(con, "essai", "read_parquet(?)", [str(parquet_valide)])
     # Relancer l'ingestion ne doit pas dupliquer les lignes.
-    assert charger(con, parquet_valide, "essai") == 1
+    assert charger(con, "essai", "read_parquet(?)", [str(parquet_valide)]) == 1

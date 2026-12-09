@@ -15,3 +15,9 @@ sources:
         columns:
           - name: date_heure
             data_tests: [not_null]
+      - name: meteo_points
+        description: Un point de mesure par région continentale (commune la plus peuplée) et la population de la région.
+      - name: meteo_horaire
+        description: Réponses brutes d'Open-Meteo, une ligne par région, températures horaires en tableaux.
+      - name: jours_feries
+        description: Réponse brute de calendrier.api.gouv.fr (objet JSON date → nom du jour férié).

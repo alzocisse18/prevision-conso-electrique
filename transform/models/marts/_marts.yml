@@ -25,3 +25,19 @@ models:
         description: >
           Vrai si la demi-heure est postérieure au téléchargement des données :
           la consommation n'est pas encore mesurée, seule la prévision RTE existe.
+
+  - name: fct_temperature_france
+    description: Température France horaire, moyenne des 12 régions continentales pondérée par la population.
+    columns:
+      - name: date_heure_utc
+        data_tests: [unique, not_null]
+      - name: temperature_france_c
+        data_tests: [not_null]
+
+  - name: fct_conso_enrichie
+    description: >
+      Table d'analyse : consommation par demi-heure, température France et calendrier
+      (jour de la semaine, week-end, jours fériés). Base de l'analyse et du modèle.
+    columns:
+      - name: date_heure_utc
+        data_tests: [unique, not_null]
