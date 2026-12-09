@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Données brutes chargées par src/conso_elec/ingestion/eco2mix.py, sans aucune transformation.
+    schema: raw
+    tables:
+      - name: eco2mix_cons_def
+        description: Historique RTE éCO2mix national depuis 2012 (données définitives puis consolidées).
+        columns:
+          - name: date_heure
+            data_tests: [not_null]
+      - name: eco2mix_tr
+        description: Données RTE éCO2mix temps réel des derniers mois, prévisions de J+1 incluses.
+        columns:
+          - name: date_heure
+            data_tests: [not_null]

@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: stg_eco2mix__historique
+    description: Historique nettoyé, une ligne par demi-heure (voir macro nettoyer_eco2mix).
+    columns:
+      - name: date_heure_utc
+        data_tests: [unique, not_null]
+
+  - name: stg_eco2mix__temps_reel
+    description: Temps réel nettoyé, une ligne par demi-heure (voir macro nettoyer_eco2mix).
+    columns:
+      - name: date_heure_utc
+        data_tests: [unique, not_null]

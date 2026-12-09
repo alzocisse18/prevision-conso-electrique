@@ -19,13 +19,15 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .                          # installe le projet en mode éditable
 
-python -m conso_elec.ingestion.eco2mix   # télécharge et charge les données brutes
-pytest                                   # lance les tests
+python -m conso_elec.ingestion.eco2mix   # 1. télécharge et charge les données brutes
+cd transform && dbt build && cd ..       # 2. nettoie, fusionne et teste (dbt)
+pytest                                   # tests du code Python
+python -m conso_elec.explorer            # (optionnel) explorer la base dans le navigateur
 ```
 
 ## Avancement
 - [x] Étape 1 — Ingestion des données brutes dans DuckDB
-- [ ] Étape 2 — Transformation (nettoyage, changements d'heure) avec dbt
+- [x] Étape 2 — Transformation (nettoyage, changements d'heure) avec dbt
 - [ ] Étape 3 — Analyses
 - [ ] Étape 4 — Modèle de prévision
 - [ ] Étape 5 — Dashboard et mise à jour automatique

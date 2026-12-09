@@ -1,0 +1,9 @@
+# Connexion de dbt à la base. Aucun secret : DuckDB est un simple fichier local.
+# Le chemin est relatif au dossier transform/, d'où on lance dbt.
+conso_elec:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../data/conso_elec.duckdb
+      threads: 4

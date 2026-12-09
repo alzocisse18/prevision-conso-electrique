@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: fct_conso_demi_heure
+    description: >
+      Consommation, prévisions RTE et production par filière, une ligne par demi-heure
+      de 2012 à J+1. Fusion de l'historique (prioritaire) et du temps réel.
+    columns:
+      - name: date_heure_utc
+        description: Début de la demi-heure, en UTC. Clé de la table.
+        data_tests: [unique, not_null]
+      - name: date_heure_paris
+        description: Même instant en heure légale française (pour l'affichage).
+      - name: statut_donnee
+        description: Niveau de vérification de la donnée par RTE.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Données définitives", "Données consolidées", "Données temps réel"]
+      - name: conso_mw
+        description: Consommation réalisée, en MW. Vide pour les lignes futures.
+      - name: prevision_j1_mw
+        description: Prévision RTE faite la veille, en MW. Référence à battre.
+      - name: est_prevision_seule
+        description: Vrai si la consommation n'est pas encore mesurée (ligne future).

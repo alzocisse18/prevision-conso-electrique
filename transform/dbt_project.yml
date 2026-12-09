@@ -1,0 +1,20 @@
+name: conso_elec
+version: "1.0.0"
+profile: conso_elec
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  conso_elec:
+    # staging : simples vues (pas de stockage, toujours à jour avec la couche brute)
+    staging:
+      +materialized: view
+      +schema: staging
+    # marts : vraies tables (lues souvent, par l'analyse et le modèle)
+    marts:
+      +materialized: table
+      +schema: marts

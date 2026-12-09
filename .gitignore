@@ -13,3 +13,10 @@ data/
 # macOS / éditeurs
 .DS_Store
 .vscode/
+
+# dbt : fichiers générés à chaque exécution
+transform/target/
+transform/logs/
+transform/dbt_packages/
+logs/
+transform/.user.yml
