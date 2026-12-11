@@ -24,6 +24,9 @@ from conso_elec.modele.entrainer import FIGURES, PREVISION, RESULTATS
 logger = logging.getLogger(__name__)
 
 SITE = Path("site")
+URL_SITE = "https://alzocisse18.github.io/prevision-conso-electrique/"
+DESCRIPTION = ("Pipeline de données mis à jour chaque matin : données RTE et météo, dbt, "
+               "analyse de la sobriété depuis 2022 et prévision du lendemain au niveau de RTE.")
 
 
 def figure_prevision(con: duckdb.DuckDBPyConnection, prevision: pd.DataFrame) -> str:
@@ -91,6 +94,14 @@ def generer() -> Path:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prévision conso électrique</title>
+<meta name="description" content="{DESCRIPTION}">
+<!-- Aperçu affiché par LinkedIn, Slack, etc. quand on partage le lien (protocole Open Graph) -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Prévision de la consommation électrique française">
+<meta property="og:description" content="{DESCRIPTION}">
+<meta property="og:url" content="{URL_SITE}">
+<meta property="og:image" content="{URL_SITE}02_sobriete_correction_climatique.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {{ --fond: #f9f9f9; --carte: #ffffff; --encre: #191919; --encre-2: #666666; --bord: #e7e7e7; }}
   @media (prefers-color-scheme: dark) {{
