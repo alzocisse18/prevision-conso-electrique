@@ -21,3 +21,5 @@ sources:
         description: Réponses brutes d'Open-Meteo, une ligne par région, températures horaires en tableaux.
       - name: jours_feries
         description: Réponse brute de calendrier.api.gouv.fr (objet JSON date → nom du jour férié).
+      - name: meteo_prevision
+        description: Réponses brutes de l'API de prévision Open-Meteo (J-2 à J+2), une ligne par région.

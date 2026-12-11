@@ -33,3 +33,10 @@ models:
     columns:
       - name: date_ferie
         data_tests: [unique, not_null]
+
+  - name: stg_meteo__prevision
+    description: Température horaire prévue par région (J-2 à J+2), en UTC.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "code_region || '-' || date_heure_utc"

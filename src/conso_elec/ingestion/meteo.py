@@ -4,7 +4,8 @@ Méthode :
   1. Pour chaque région de France continentale (périmètre d'éCO2mix : ni Corse
      ni outre-mer), on récupère ses communes et leur population (geo.api.gouv.fr).
   2. Point de mesure = la commune la plus peuplée de la région.
-  3. On télécharge l'historique horaire de température de ce point (Open-Meteo).
+  3. On télécharge l'historique horaire de température de ce point (Open-Meteo),
+     ainsi que la prévision des prochains jours (pour prévoir la consommation de demain).
 La moyenne pondérée par la population régionale est calculée ensuite dans dbt.
 
 Lancement :  python -m conso_elec.ingestion.meteo
@@ -32,6 +33,8 @@ logger = logging.getLogger(__name__)
 URL_REGIONS = "https://geo.api.gouv.fr/regions"
 URL_COMMUNES = "https://geo.api.gouv.fr/communes"
 URL_METEO = "https://archive-api.open-meteo.com/v1/archive"
+# Prévisions : nécessaires pour prévoir la consommation de demain.
+URL_PREVISION = "https://api.open-meteo.com/v1/forecast"
 
 # Les données RTE commencent le 01/01/2012 à minuit heure de Paris, soit le 31/12/2011
 # à 23:00 UTC. On démarre la météo la veille pour couvrir cette première heure.
@@ -105,6 +108,18 @@ def main() -> None:
             },
         )
         time.sleep(PAUSE_ENTRE_APPELS)
+        telecharger(
+            URL_PREVISION,
+            DOSSIER_METEO / f"prevision_region_{point['code_region']}.json",
+            params={
+                "latitude": point["latitude"],
+                "longitude": point["longitude"],
+                "hourly": "temperature_2m",
+                "past_days": 2,
+                "forecast_days": 3,
+                "timezone": "GMT",
+            },
+        )
 
     with duckdb.connect(str(CHEMIN_BASE)) as con:
         nb = charger(con, "meteo_points", "read_json(?)", [str(chemin_points)])
@@ -113,6 +128,9 @@ def main() -> None:
         nb = charger(con, "meteo_horaire", "read_json(?, filename = true)",
                      [str(DOSSIER_METEO / "region_*.json")])
         logger.info("raw.meteo_horaire : %d lignes (une par région)", nb)
+        nb = charger(con, "meteo_prevision", "read_json(?, filename = true)",
+                     [str(DOSSIER_METEO / "prevision_region_*.json")])
+        logger.info("raw.meteo_prevision : %d lignes (une par région)", nb)
 
 
 if __name__ == "__main__":

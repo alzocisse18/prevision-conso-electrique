@@ -23,6 +23,7 @@ select
 
     -- La météo est horaire, la conso semi-horaire : 14:30 reçoit la température de 14:00.
     temperature.temperature_france_c,
+    temperature.source_meteo,
 
     -- Calendrier, en heure de Paris : c'est l'heure locale qui rythme les comportements.
     cast(conso.date_heure_paris as date)          as date_locale,

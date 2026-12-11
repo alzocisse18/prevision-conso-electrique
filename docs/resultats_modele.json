@@ -1,0 +1,39 @@
+{
+  "periode_test": [
+    "2025-07-01",
+    "2026-12-11"
+  ],
+  "nb_demi_heures": 25363,
+  "modele": {
+    "mae_gw": 1.14,
+    "mape_pct": 2.26
+  },
+  "modele_meteo_bruitee": {
+    "mae_gw": 1.31,
+    "mape_pct": 2.59
+  },
+  "rte_j1": {
+    "mae_gw": 1.23,
+    "mape_pct": 2.48
+  },
+  "naif_j7": {
+    "mae_gw": 3.15,
+    "mape_pct": 5.97
+  },
+  "importance_hausse_mae_gw": {
+    "conso_j2_mw": 2.75,
+    "conso_j7_mw": 1.97,
+    "jour_semaine": 1.83,
+    "temperature_24h_c": 1.79,
+    "demi_heure": 1.4,
+    "temperature_france_c": 0.43,
+    "jour_annee": 0.33,
+    "est_ferie": 0.15,
+    "degres_froid": 0.11
+  },
+  "avertissement": "Sur la période de test, le modèle utilise la température OBSERVÉE, alors que RTE prévoit la veille avec des prévisions météo : la comparaison avantage le modèle. Avec une erreur météo simulée de 1 °C par jour, voir 'modele_meteo_bruitee'.",
+  "prevision": {
+    "nb_demi_heures": 58,
+    "jusqu_au": "2026-12-12 23:30:00"
+  }
+}
