@@ -135,3 +135,13 @@ tests/             tests pytest
 - Évaluer avec les prévisions météo réellement disponibles la veille (archives de prévisions) plutôt qu'une erreur simulée.
 - Intervalles de prévision (régression quantile) pour quantifier l'incertitude.
 - Consommation régionale (éCO2mix régional) pour pondérer la température par la consommation.
+
+## Contact
+
+**Alassane Cisse** — Étudiant en Master 1 Data à [Aivancity](https://www.aivancity.ai/) (Paris),
+en recherche d'**alternance en data engineering / data science**.
+
+- Rythme : 1 semaine en cours, 3 semaines en entreprise
+- Disponibilité : immédiate
+- ✉️ [alzocisse18@gmail.com](mailto:alzocisse18@gmail.com)
+- 💼 [linkedin.com/in/alassane-cissé](https://www.linkedin.com/in/alassane-ciss%C3%A9)
