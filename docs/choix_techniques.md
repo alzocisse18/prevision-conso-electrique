@@ -30,7 +30,7 @@ API ODRÉ (Parquet) ──► data/raw/*.parquet ──► DuckDB : raw.* ──
 | **dbt** pour les transformations | SQL versionné et testé, dépendances entre modèles résolues automatiquement, documentation et lignage générés. | Transformations en pandas : moins lisibles, non testées, à réexécuter à la main dans le bon ordre. |
 | **Nettoyage commun dans une macro** | Les deux sources ont le même format : la logique est écrite une fois (`macros/nettoyer_eco2mix.sql`). | Copier le même SQL dans deux modèles. |
 | **Fusion par priorité** | Pour un même instant, la donnée vérifiée par RTE l'emporte sur le temps réel. | Moyenne ou dernière valeur reçue. |
-| **Tests de qualité dbt** | Unicité et non-nullité de la clé, valeurs autorisées, consommation plausible, absence de trou anormal, température plausible et présente : 25 tests exécutés à chaque `dbt build`. | Contrôles manuels ponctuels. |
+| **Tests de qualité dbt** | Unicité et non-nullité de la clé, valeurs autorisées, consommation plausible, absence de trou anormal, température plausible et présente : 26 tests exécutés à chaque `dbt build`. | Contrôles manuels ponctuels. |
 | **« Futur » défini par le temps** (`est_futur` = instant postérieur au téléchargement) | Une première version déduisait le futur de l'absence de consommation : un trou dans le passé passait alors pour une prévision, et le test de complétude ne pouvait pas échouer (test circulaire). | Déduire le statut de la donnée elle-même. |
 | **Seuils d'alerte sur les tests** (`warn_if` / `error_if`) | Quelques valeurs manquantes à la source ne doivent pas bloquer le pipeline, mais une panne réelle (> 10 trous) doit le bloquer. | Tout bloquer (pipeline fragile) ou tout ignorer (pannes invisibles). |
 | **Tests sans accès réseau** | Rapides et déterministes : ils testent le code, pas la disponibilité de l'API. | Tests contre l'API réelle. |
@@ -71,3 +71,25 @@ Les deux sources se raccordent sans trou ni chevauchement : l'historique s'arrê
 | `marts.fct_conso_demi_heure` | 261 666 | 2012 → J+1, une ligne par demi-heure |
 
 Consommation observée : de 29 GW (nuit d'été) à 102 GW (record du 8 février 2012).
+
+## Modèle de prévision
+
+| Décision | Raison | Alternative écartée |
+|---|---|---|
+| **Gradient boosting** (`HistGradientBoostingRegressor`, scikit-learn) | Capte seul les effets non linéaires (seuil de chauffage) et les interactions (froid × heure de la journée) ; rapide sur 160 000 lignes. | Régression linéaire : il faudrait construire chaque interaction à la main. LightGBM : même famille d'algorithmes, mais demande une bibliothèque système (OpenMP) sur macOS. |
+| **Uniquement des informations connues la veille** : calendrier, température, consommation à J-2 et J-7 | La consommation de la veille n'est pas entièrement connue au moment de prévoir : l'utiliser serait une fuite de données qui gonflerait les scores. | Consommation J-1. |
+| **Retards calculés par date, pas par position** | La série a des trous (passage à l'heure d'hiver) : « 96 lignes avant » n'est pas toujours « 2 jours avant ». Testé dans `tests/test_variables.py`. | `shift(96)`. |
+| **Découpage temporel** : entraînement 2016 → juin 2025, test juillet 2025 → aujourd'hui | Un découpage aléatoire mélangerait passé et futur et surestimerait la performance. | Validation croisée aléatoire. |
+| **Comparaison à deux références** : RTE (J-1) et méthode naïve (J-7) | Un score seul ne veut rien dire ; il faut savoir s'il est bon par rapport à l'existant. | Score seul. |
+| **Erreur météo simulée** (1 °C par jour) | Le test utilise la température observée, alors que RTE dispose seulement d'une prévision : on mesure l'effet de cet avantage au lieu de l'ignorer. | Comparer sans correction. |
+| **Importance par permutation** | Mesure de combien l'erreur augmente quand on brouille une variable : interprétable en GW. | Importance interne aux arbres, biaisée vers les variables à nombreuses valeurs. |
+
+Résultats (test juillet 2025 → décembre 2026) : modèle 2,26 % (2,59 % avec erreur météo simulée),
+RTE 2,48 %, naïf 5,97 %. Variables les plus utiles : consommation J-2 et J-7, jour de la semaine,
+température moyenne sur 24 h, heure. Détail : [resultats_modele.json](resultats_modele.json).
+
+## Automatisation
+
+- **`.github/workflows/ci.yml`** : à chaque push, tests pytest et vérification du projet dbt (`dbt parse`).
+- **`.github/workflows/pipeline.yml`** : chaque matin à 6 h 30 UTC, pipeline complet (`python -m conso_elec.pipeline`) puis publication du tableau de bord sur GitHub Pages. Un test dbt en erreur arrête le pipeline : le tableau de bord n'est jamais publié avec des données fausses.
+- Les données ne sont pas versionnées : chaque exécution repart des sources (reproductible, idempotent).

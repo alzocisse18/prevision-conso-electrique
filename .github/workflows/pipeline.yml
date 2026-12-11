@@ -1,0 +1,47 @@
+# Chaque matin : télécharge les données du jour, reconstruit et teste les tables,
+# entraîne le modèle, prévoit les prochaines heures et publie le tableau de bord.
+name: Pipeline quotidien
+
+on:
+  schedule:
+    - cron: "30 6 * * *"   # 6 h 30 UTC, soit 7 h 30 l'hiver à Paris
+  workflow_dispatch:         # bouton « Run workflow » pour lancer à la main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - name: Installer les dépendances
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+      - name: Lancer le pipeline complet
+        run: python -m conso_elec.pipeline
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4

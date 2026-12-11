@@ -20,3 +20,6 @@ transform/logs/
 transform/dbt_packages/
 logs/
 transform/.user.yml
+
+# Tableau de bord généré (publié par GitHub Actions)
+site/
