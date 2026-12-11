@@ -17,12 +17,10 @@ import time
 from datetime import date
 
 import duckdb
-import requests
 
 from conso_elec.ingestion.commun import (
     CHEMIN_BASE,
     DOSSIER_RAW,
-    ENTETES,
     charger,
     configurer_journal,
     telecharger,
@@ -43,6 +41,7 @@ CODE_CORSE = "94"
 PAUSE_ENTRE_APPELS = 5  # secondes : on ménage l'API gratuite d'Open-Meteo
 
 DOSSIER_METEO = DOSSIER_RAW / "meteo"
+DOSSIER_GEO = DOSSIER_RAW / "geo"
 
 
 def est_region_continentale(code_region: str) -> bool:
@@ -67,17 +66,17 @@ def choisir_point(communes: list[dict]) -> dict:
 
 def construire_points() -> list[dict]:
     """Un point de mesure par région continentale, avec la population de la région."""
-    regions = requests.get(URL_REGIONS, headers=ENTETES, timeout=30).json()
+    # Téléchargement robuste (nouveaux essais) et réponses brutes conservées dans data/raw/geo/.
+    regions = json.loads(telecharger(URL_REGIONS, DOSSIER_GEO / "regions.json").read_text())
     points = []
     for region in regions:
         if not est_region_continentale(region["code"]):
             continue
-        communes = requests.get(
+        communes = json.loads(telecharger(
             URL_COMMUNES,
+            DOSSIER_GEO / f"communes_region_{region['code']}.json",
             params={"codeRegion": region["code"], "fields": "nom,population,centre"},
-            headers=ENTETES,
-            timeout=120,
-        ).json()
+        ).read_text())
         point = {"code_region": region["code"], "region": region["nom"], **choisir_point(communes)}
         logger.info("%s : %s (%d hab. dans la région)", point["region"], point["ville"],
                     point["population_region"])

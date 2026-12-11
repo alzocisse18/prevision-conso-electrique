@@ -15,6 +15,12 @@ CHEMIN_BASE = Path("data/conso_elec.duckdb")
 # On s'identifie honnêtement auprès des API publiques.
 ENTETES = {"User-Agent": "prevision-conso-electrique/0.1 (projet etudiant open source)"}
 
+TENTATIVES = 4
+
+
+class ErreurPassagere(Exception):
+    """Erreur qui peut disparaître si l'on réessaie (serveur surchargé, limite de débit)."""
+
 
 def telecharger(url: str, destination: Path, params: dict | None = None) -> Path:
     """Télécharge une URL dans un fichier, de façon atomique.
@@ -22,26 +28,33 @@ def telecharger(url: str, destination: Path, params: dict | None = None) -> Path
     On écrit d'abord dans un fichier temporaire, renommé seulement si le
     téléchargement est allé au bout : un fichier à moitié téléchargé ne peut
     jamais remplacer un bon fichier.
-    En cas de limite de débit (HTTP 429), on attend puis on réessaie.
+    Les erreurs passagères (coupure réseau, délai dépassé, limite de débit 429,
+    erreur serveur 5xx) déclenchent de nouveaux essais, espacés de plus en plus.
+    Les autres erreurs (404, 403…) arrêtent tout de suite : réessayer n'y changerait rien.
     """
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporaire = destination.with_name(destination.name + ".part")
 
-    for tentative in range(1, 4):
-        # timeout = (connexion, lecture) en secondes ; certains exports sont générés à la volée.
-        with requests.get(
-            url, params=params, headers=ENTETES, stream=True, timeout=(10, 600)
-        ) as reponse:
-            if reponse.status_code == 429 and tentative < 3:
-                attente = 60 * tentative
-                logger.warning("Limite de débit atteinte, nouvel essai dans %d s", attente)
-                time.sleep(attente)
-                continue
-            reponse.raise_for_status()  # erreur si code HTTP 4xx / 5xx
-            with open(temporaire, "wb") as fichier:
-                for morceau in reponse.iter_content(chunk_size=1 << 20):
-                    fichier.write(morceau)
+    for tentative in range(1, TENTATIVES + 1):
+        try:
+            # timeout = (connexion, lecture) en secondes ; certains exports sont générés à la volée.
+            with requests.get(
+                url, params=params, headers=ENTETES, stream=True, timeout=(10, 600)
+            ) as reponse:
+                if reponse.status_code == 429 or reponse.status_code >= 500:
+                    raise ErreurPassagere(f"HTTP {reponse.status_code}")
+                reponse.raise_for_status()  # autre erreur 4xx : définitive
+                with open(temporaire, "wb") as fichier:
+                    for morceau in reponse.iter_content(chunk_size=1 << 20):
+                        fichier.write(morceau)
             break
+        except (ErreurPassagere, requests.ConnectionError, requests.Timeout) as erreur:
+            if tentative == TENTATIVES:
+                raise
+            attente = 30 * tentative
+            logger.warning("Échec temporaire (%s), essai %d/%d dans %d s",
+                           erreur, tentative + 1, TENTATIVES, attente)
+            time.sleep(attente)
 
     temporaire.replace(destination)
     logger.info("Reçu %s (%.1f Mo)", destination.name, destination.stat().st_size / 1e6)

@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
           cache: pip
@@ -30,9 +30,17 @@ jobs:
         run: |
           pip install -r requirements.txt
           pip install -e .
+      # L'historique RTE (~19 Mo, export lent) est gardé d'une exécution à l'autre :
+      # le pipeline ne le retélécharge que s'il a plus de 7 jours.
+      - name: Restaurer l'historique RTE déjà téléchargé
+        uses: actions/cache@v4
+        with:
+          path: data/raw/eco2mix_cons_def.parquet
+          key: historique-rte-${{ github.run_id }}
+          restore-keys: historique-rte-
       - name: Lancer le pipeline complet
         run: python -m conso_elec.pipeline
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
 

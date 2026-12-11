@@ -52,3 +52,17 @@ def test_chargement_remplace_sans_doublon(parquet_valide):
     charger(con, "essai", "read_parquet(?)", [str(parquet_valide)])
     # Relancer l'ingestion ne doit pas dupliquer les lignes.
     assert charger(con, "essai", "read_parquet(?)", [str(parquet_valide)]) == 1
+
+
+def test_fichier_recent_est_reutilise(parquet_valide):
+    from conso_elec.ingestion.eco2mix import est_a_jour
+    assert est_a_jour(parquet_valide, age_max_s=3600)
+
+
+def test_fichier_trop_vieux_ou_absent_est_retelecharge(parquet_valide, tmp_path):
+    import os
+    from conso_elec.ingestion.eco2mix import est_a_jour
+    vieux = os.path.getmtime(parquet_valide) - 8 * 24 * 3600
+    os.utime(parquet_valide, (vieux, vieux))
+    assert not est_a_jour(parquet_valide, age_max_s=7 * 24 * 3600)
+    assert not est_a_jour(tmp_path / "absent.parquet", age_max_s=3600)

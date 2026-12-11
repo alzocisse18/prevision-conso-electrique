@@ -8,6 +8,7 @@ Lancement :  python -m conso_elec.ingestion.eco2mix
 """
 
 import logging
+import time
 from pathlib import Path
 
 import duckdb
@@ -35,6 +36,12 @@ DATASETS = {
     "eco2mix_cons_def": "eco2mix-national-cons-def",
     "eco2mix_tr": "eco2mix-national-tr",
 }
+
+# L'historique consolidé n'est mis à jour par RTE qu'environ une fois par mois, et son
+# export complet (~19 Mo, généré à la demande) est lent et parfois instable.
+# On ne le retélécharge donc que s'il a plus de 7 jours. Le temps réel, lui, est
+# téléchargé à chaque fois.
+TABLES_A_DUREE_DE_VIE = {"eco2mix_cons_def": 7 * 24 * 3600}
 
 # Colonnes sans lesquelles le fichier est inutilisable.
 COLONNES_OBLIGATOIRES = {"date_heure", "consommation", "prevision_j1"}
@@ -72,15 +79,29 @@ def verifier_parquet(chemin: Path) -> int:
     return nb_lignes
 
 
+def est_a_jour(chemin: Path, age_max_s: float) -> bool:
+    """Vrai si le fichier existe, est récent et lisible : inutile de le retélécharger."""
+    if not chemin.exists() or time.time() - chemin.stat().st_mtime > age_max_s:
+        return False
+    try:
+        verifier_parquet(chemin)
+    except ValueError:
+        return False
+    return True
+
+
 def main() -> None:
     configurer_journal()
     CHEMIN_BASE.parent.mkdir(parents=True, exist_ok=True)
 
     with duckdb.connect(str(CHEMIN_BASE)) as con:
         for table, dataset in DATASETS.items():
-            chemin = telecharger(
-                URL_EXPORT.format(dataset=dataset), DOSSIER_RAW / f"{table}.parquet"
-            )
+            chemin = DOSSIER_RAW / f"{table}.parquet"
+            age_max = TABLES_A_DUREE_DE_VIE.get(table)
+            if age_max and est_a_jour(chemin, age_max):
+                logger.info("%s : fichier de moins de %d jours, réutilisé", table, age_max // 86400)
+            else:
+                telecharger(URL_EXPORT.format(dataset=dataset), chemin)
             nb = verifier_parquet(chemin)
             logger.info("%s : fichier valide, %d lignes", table, nb)
             nb = charger(con, table, "read_parquet(?)", [str(chemin)])
